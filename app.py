@@ -1,6 +1,7 @@
 import streamlit as st
 import numpy as np
 import pandas as pd
+import io
 
 # Konfigurasi Halaman
 st.set_page_config(page_title="Sistem SPK Metode AHP", layout="wide")
@@ -156,12 +157,11 @@ with tab2:
 with tab3:
     st.subheader("Hasil Akhir Keputusan & Perankingan")
     
-    # Cek peringatan jika ada matriks yang tidak konsisten
     tidak_konsisten = [nama for nama, cr_val in status_konsistensi_alt if cr_val > 0.1]
     if cr_k > 0.1 or tidak_konsisten:
         st.warning("⚠️ Terdapat matriks dengan **CR > 0.1**. Hasil ranking tetap ditampilkan, namun disarankan memperbaiki konsistensi penilaian terlebih dahulu.")
     
-    # Susun Matriks Bobot Alternatif (Baris = Alternatif, Kolom = Kriteria)
+    # Susun Matriks Bobot Alternatif
     matriks_skor_alt = np.array(bobot_alternatif_semua).T
     skor_akhir = np.dot(matriks_skor_alt, bobot_k)
     
@@ -185,3 +185,19 @@ with tab3:
     pemenang = df_hasil.iloc[0]["Alternatif"]
     skor_tertinggi = df_hasil.iloc[0]["Skor Total"]
     st.success(f"🏆 Rekomendasi Terbaik adalah **{pemenang}** dengan skor akhir **{skor_tertinggi:.4f}**.")
+    
+    # --- FITUR UNDUH LAPORAN EXCEL ---
+    st.divider()
+    st.markdown("### 📥 Unduh Laporan Perhitungan")
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
+        df_hasil.to_excel(writer, sheet_name='Hasil Perankingan', index=False)
+        df_bobot_k.to_excel(writer, sheet_name='Bobot Kriteria', index=False)
+        df_mat_k.to_excel(writer, sheet_name='Matriks Kriteria')
+    
+    st.download_button(
+        label="📊 Unduh Laporan Lengkap (.xlsx)",
+        data=buffer.getvalue(),
+        file_name="Laporan_Hasil_SPK_AHP.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
