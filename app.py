@@ -26,10 +26,32 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# DAFTAR TEMPLATE STUDI KASUS LENGKAP
+PRESET_CASES = {
+    "📦 Pemilihan Produk / Vendor": {
+        "kriteria": ["Harga", "Kualitas", "Fitur", "Garansi", "Desain"],
+        "alternatif": ["Alternatif A", "Alternatif B", "Alternatif C", "Alternatif D"]
+    },
+    "🎓 Penerima Beasiswa": {
+        "kriteria": ["IPK", "Penghasilan Ortu", "Tanggungan", "Prestasi", "Organisasi"],
+        "alternatif": ["Mahasiswa A", "Mahasiswa B", "Mahasiswa C", "Mahasiswa D"]
+    },
+    "👔 Karyawan Terbaik": {
+        "kriteria": ["Kedisiplinan", "Kualitas Kerja", "Target", "Kerja Sama", "Inisiatif"],
+        "alternatif": ["Andi", "Budi", "Citra", "Dewi"]
+    },
+    "🏪 Lokasi Usaha Terbaik": {
+        "kriteria": ["Biaya Sewa", "Keramaian", "Aksesibilitas", "Kompetitor", "Keamanan"],
+        "alternatif": ["Lokasi Pusat Kota", "Lokasi Kampus", "Lokasi Perumahan", "Lokasi Mall"]
+    }
+}
+
+if "selected_preset" not in st.session_state:
+    st.session_state.selected_preset = "📦 Pemilihan Produk / Vendor"
 if "kriteria" not in st.session_state:
-    st.session_state.kriteria = ["Harga", "Kualitas", "Fitur", "Garansi", "Desain"]
+    st.session_state.kriteria = list(PRESET_CASES[st.session_state.selected_preset]["kriteria"])
 if "alternatif" not in st.session_state:
-    st.session_state.alternatif = ["Alternatif A", "Alternatif B", "Alternatif C", "Alternatif D"]
+    st.session_state.alternatif = list(PRESET_CASES[st.session_state.selected_preset]["alternatif"])
 if "mat_krit" not in st.session_state:
     nk_init = len(st.session_state.kriteria)
     st.session_state.mat_krit = np.ones((nk_init, nk_init))
@@ -53,14 +75,6 @@ def hitung_ahp(mat):
     cr = ci / ri if ri > 0 else 0.0
     return norm, w, lmax, ci, cr
 
-nk = len(st.session_state.kriteria)
-na = len(st.session_state.alternatif)
-if st.session_state.mat_krit.shape != (nk, nk):
-    st.session_state.mat_krit = np.ones((nk, nk))
-for k in st.session_state.kriteria:
-    if k not in st.session_state.mat_alt or st.session_state.mat_alt[k].shape != (na, na):
-        st.session_state.mat_alt[k] = np.ones((na, na))
-
 with st.sidebar:
     st.markdown("""
     <div class="brand-logo">
@@ -68,6 +82,23 @@ with st.sidebar:
         <span>AHP DSS</span>
     </div>
     """, unsafe_allow_html=True)
+    
+    st.caption("🎯 PILIH STUDI KASUS:")
+    preset_baru = st.selectbox(
+        "Pilih Studi Kasus",
+        options=list(PRESET_CASES.keys()),
+        index=list(PRESET_CASES.keys()).index(st.session_state.selected_preset),
+        label_visibility="collapsed"
+    )
+    if preset_baru != st.session_state.selected_preset:
+        st.session_state.selected_preset = preset_baru
+        st.session_state.kriteria = list(PRESET_CASES[preset_baru]["kriteria"])
+        st.session_state.alternatif = list(PRESET_CASES[preset_baru]["alternatif"])
+        st.session_state.mat_krit = np.ones((len(st.session_state.kriteria), len(st.session_state.kriteria)))
+        st.session_state.mat_alt = {}
+        st.rerun()
+        
+    st.divider()
     menu = st.radio(
         "Navigasi Utama",
         options=[
@@ -80,6 +111,14 @@ with st.sidebar:
         ],
         label_visibility="collapsed"
     )
+
+nk = len(st.session_state.kriteria)
+na = len(st.session_state.alternatif)
+if st.session_state.mat_krit.shape != (nk, nk):
+    st.session_state.mat_krit = np.ones((nk, nk))
+for k in st.session_state.kriteria:
+    if k not in st.session_state.mat_alt or st.session_state.mat_alt[k].shape != (na, na):
+        st.session_state.mat_alt[k] = np.ones((na, na))
 
 norm_k, bobot_k, lmax_k, ci_k, cr_k = hitung_ahp(st.session_state.mat_krit)
 bobot_alt_semua = []
@@ -95,7 +134,7 @@ terbaik = df_rank.loc[0, "Alternatif"]
 judul_halaman = menu.split(" ", 1)[1]
 st.markdown(f"""
 <div class="top-navbar">
-    <h2>{judul_halaman}</h2>
+    <h2>{judul_halaman} <span style="font-size:0.9rem; font-weight:500; color:#64748b;">({st.session_state.selected_preset})</span></h2>
     <div style="color:#64748b; font-size:0.9rem; font-weight:600;">👤 Admin Analytics</div>
 </div>
 """, unsafe_allow_html=True)
@@ -114,17 +153,17 @@ if menu == "🏠 Dashboard":
     with col_left:
         with st.container(border=True):
             st.markdown("<div class='panel-title'>Matriks Perbandingan Berpasangan (Kriteria)</div>", unsafe_allow_html=True)
-            cols_header = st.columns([1.2] + [1] * nk)
+            cols_header = st.columns([1.3] + [1] * nk)
             cols_header[0].markdown("**Criteria**")
             for idx, k_name in enumerate(st.session_state.kriteria):
                 cols_header[idx + 1].markdown(f"**{k_name}**")
                 
             for i in range(nk):
-                row_cols = st.columns([1.2] + [1] * nk)
-                row_cols[0].markdown(f"<div style='padding-top:8px; font-weight:600; font-size:0.88rem;'>{st.session_state.kriteria[i]}</div>", unsafe_allow_html=True)
+                row_cols = st.columns([1.3] + [1] * nk)
+                row_cols[0].markdown(f"<div style='padding-top:8px; font-weight:600; font-size:0.85rem;'>{st.session_state.kriteria[i]}</div>", unsafe_allow_html=True)
                 for j in range(nk):
                     if i == j:
-                        row_cols[j + 1].selectbox(f"d_{i}_{j}", ["1"], disabled=True, key=f"dash_mat_{i}_{j}", label_visibility="collapsed")
+                        row_cols[j + 1].selectbox(f"d_{i}_{j}", ["1"], disabled=True, key=f"dash_mat_{st.session_state.selected_preset}_{i}_{j}", label_visibility="collapsed")
                     elif i < j:
                         val_skrg = st.session_state.mat_krit[i, j]
                         idx_def = min(range(len(SKALA_OPTIONS)), key=lambda x: abs(SKALA_OPTIONS[x] - val_skrg))
@@ -133,7 +172,7 @@ if menu == "🏠 Dashboard":
                             options=SKALA_OPTIONS,
                             format_func=lambda x: SKALA_LABELS[x],
                             index=idx_def,
-                            key=f"dash_mat_{i}_{j}",
+                            key=f"dash_mat_{st.session_state.selected_preset}_{i}_{j}",
                             label_visibility="collapsed"
                         )
                         st.session_state.mat_krit[i, j] = pil
@@ -141,41 +180,5 @@ if menu == "🏠 Dashboard":
                     else:
                         inv_val = st.session_state.mat_krit[i, j]
                         lbl_inv = f"{inv_val:.2f}" if inv_val < 1 else f"{int(round(inv_val))}"
-                        row_cols[j + 1].selectbox(f"inv_{i}_{j}", [lbl_inv], disabled=True, key=f"dash_inv_{i}_{j}", label_visibility="collapsed")
+                        row_cols[j + 1].selectbox(f"inv_{i}_{j}", [lbl_inv], disabled=True, key=f"dash_inv_{st.session_state.selected_preset}_{i}_{j}", label_visibility="collapsed")
 
-    with col_right:
-        with st.container(border=True):
-            st.markdown("<div class='panel-title'>Hasil Perankingan</div>", unsafe_allow_html=True)
-            if cr_k <= 0.1:
-                st.markdown("<div class='badge-consistent'>✔ Konsisten (CR <= 0.1)</div>", unsafe_allow_html=True)
-            else:
-                st.markdown("<div class='badge-inconsistent'>✖ Tidak Konsisten (CR > 0.1)</div>", unsafe_allow_html=True)
-                
-            max_skor = df_rank["Skor"].max() if df_rank["Skor"].max() > 0 else 1
-            for _, row in df_rank.iterrows():
-                persen = row["Skor"] * 100
-                lebar_bar = (row["Skor"] / max_skor) * 100
-                st.markdown(f"""
-                <div class="rank-row">
-                    <div class="rank-header">
-                        <span>{row['Alternatif']}</span>
-                        <span>{persen:.1f}%</span>
-                    </div>
-                    <div class="bar-bg">
-                        <div class="bar-fill" style="width: {lebar_bar}%;"></div>
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
-                
-            if cr_k <= 0.1:
-                st.markdown("<div class='footer-status'>Konsisten (CR <= 0.1)</div>", unsafe_allow_html=True)
-            else:
-                st.error("Harap sesuaikan nilai perbandingan hingga CR ≤ 0.1")
-
-elif menu == "🗂️ Data Kriteria":
-    with st.container(border=True):
-        st.subheader("Kelola Daftar Kriteria")
-        st.caption("Ubah nama kriteria atau klik tombol (+) di bawah tabel untuk menambah kriteria baru.")
-        df_k_edit = st.data_editor(pd.DataFrame({"Nama Kriteria": st.session_state.kriteria}), num_rows="dynamic", use_container_width=True, hide_index=True)
-        if st.button("💾 Simpan Perubahan Kriteria", type="primary"):
-            baru = [str(x).strip() for x in df_k_edit["Nama Kriteria"].dropna() if str(x).strip()]
