@@ -1,174 +1,175 @@
-import base64
-
-CODE = """
 import streamlit as st
 import numpy as np
 import pandas as pd
 import plotly.express as px
 import io
 
-st.set_page_config(page_title="SPK Metode AHP - Dashboard", page_icon="📊", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="SPK Metode AHP", page_icon="📊", layout="wide")
 
-st.markdown('''
+st.markdown("""
 <style>
-    .hero-banner {
-        background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
-        padding: 2rem;
-        border-radius: 15px;
-        color: white;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 4px 15px rgba(59, 130, 246, 0.2);
-    }
-    .hero-banner h1 { color: white; margin: 0; font-size: 2rem; font-weight: 700; }
-    .hero-banner p { color: #e0e7ff; margin-top: 0.5rem; font-size: 1.05rem; }
-    .winner-card {
-        background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-        padding: 1.5rem;
-        border-radius: 12px;
-        color: white;
-        text-align: center;
-        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
-        margin-bottom: 1rem;
-    }
-    .winner-card h2 { color: white; margin: 0.3rem 0; font-size: 1.8rem; }
-    .stTabs [data-baseweb="tab-list"] { gap: 10px; }
-    .stTabs [data-baseweb="tab"] { background-color: #f1f5f9; border-radius: 8px 8px 0px 0px; padding: 10px 20px; font-weight: 600; }
-    .stTabs [aria-selected="true"] { background-color: #3b82f6 !important; color: white !important; }
+.hero-banner {
+    background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+    padding: 1.8rem;
+    border-radius: 14px;
+    color: white;
+    margin-bottom: 1.5rem;
+}
+.hero-banner h1 { color: white; margin: 0; font-size: 1.9rem; }
+.hero-banner p { color: #e0e7ff; margin-top: 0.4rem; }
+.winner-card {
+    background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+    padding: 1.4rem;
+    border-radius: 12px;
+    color: white;
+    text-align: center;
+    margin-bottom: 1rem;
+}
+.winner-card h2 { color: white; margin: 0.2rem 0; }
 </style>
-''', unsafe_allow_html=True)
-
-st.markdown('''
 <div class="hero-banner">
     <h1>📊 Sistem Pendukung Keputusan (SPK) — Metode AHP</h1>
-    <p>Analisis Perbandingan Berpasangan, Validasi Rasio Konsistensi, dan Pemeringkatan Alternatif Terbaik secara Real-Time.</p>
+    <p>Analisis Perbandingan Berpasangan, Validasi Rasio Konsistensi, dan Pemeringkatan Alternatif Terbaik.</p>
 </div>
-''', unsafe_allow_html=True)
+""", unsafe_allow_html=True)
 
-PRESET_CASES = {
-    "🏢 Pemilihan Vendor / Supplier": {"kriteria": ["Harga", "Kualitas", "Pelayanan", "Lokasi"], "alternatif": ["Vendor A", "Vendor B", "Vendor C"]},
-    "🎓 Penerima Beasiswa": {"kriteria": ["IPK", "Penghasilan Ortu", "Tanggungan", "Prestasi"], "alternatif": ["Mahasiswa 1", "Mahasiswa 2", "Mahasiswa 3"]},
-    "👔 Karyawan Terbaik": {"kriteria": ["Kedisiplinan", "Kualitas Kerja", "Target", "Kerja Sama"], "alternatif": ["Andi", "Budi", "Citra", "Dewi"]},
-    "✏️ Input Manual Kustom": {"kriteria": ["Kriteria 1", "Kriteria 2", "Kriteria 3"], "alternatif": ["Alternatif A", "Alternatif B", "Alternatif C"]}
+PRESET = {
+    "🏢 Pemilihan Vendor": (["Harga", "Kualitas", "Pelayanan", "Lokasi"], ["Vendor A", "Vendor B", "Vendor C"]),
+    "🎓 Penerima Beasiswa": (["IPK", "Penghasilan Ortu", "Tanggungan", "Prestasi"], ["Mahasiswa 1", "Mahasiswa 2", "Mahasiswa 3"]),
+    "👔 Karyawan Terbaik": (["Kedisiplinan", "Kualitas Kerja", "Target", "Kerja Sama"], ["Andi", "Budi", "Citra"]),
+    "✏️ Input Manual": (["Kriteria 1", "Kriteria 2", "Kriteria 3"], ["Alternatif A", "Alternatif B", "Alternatif C"])
 }
 
-RI_DICT = {1: 0.00, 2: 0.00, 3: 0.58, 4: 0.90, 5: 1.12, 6: 1.24, 7: 1.32, 8: 1.41, 9: 1.45, 10: 1.49, 11: 1.51, 12: 1.48, 13: 1.56, 14: 1.57, 15: 1.59}
+RI_DICT = {1: 0.0, 2: 0.0, 3: 0.58, 4: 0.90, 5: 1.12, 6: 1.24, 7: 1.32, 8: 1.41, 9: 1.45, 10: 1.49}
 
-SAATY_OPTIONS = {
+SAATY = {
     "1 — Sama penting": 1.0, "2 — Mendekati sedikit lebih penting": 2.0, "3 — Sedikit lebih penting": 3.0,
     "4 — Mendekati lebih penting": 4.0, "5 — Lebih penting": 5.0, "6 — Mendekati sangat penting": 6.0,
     "7 — Sangat penting": 7.0, "8 — Mendekati mutlak penting": 8.0, "9 — Mutlak lebih penting": 9.0,
-    "1/2 — Kebalikan (0.50)": 1/2, "1/3 — Kebalikan (0.33)": 1/3, "1/4 — Kebalikan (0.25)": 1/4,
-    "1/5 — Kebalikan (0.20)": 1/5, "1/6 — Kebalikan (0.17)": 1/6, "1/7 — Kebalikan (0.14)": 1/7,
-    "1/8 — Kebalikan (0.12)": 1/8, "1/9 — Kebalikan (0.11)": 1/9,
+    "1/2 — Kebalikan (0.50)": 0.5, "1/3 — Kebalikan (0.33)": 1/3, "1/4 — Kebalikan (0.25)": 0.25,
+    "1/5 — Kebalikan (0.20)": 0.2, "1/6 — Kebalikan (0.17)": 1/6, "1/7 — Kebalikan (0.14)": 1/7,
+    "1/8 — Kebalikan (0.12)": 1/8, "1/9 — Kebalikan (0.11)": 1/9
 }
 
-def hitung_ahp(matrix):
-    n = matrix.shape
-    col_sums = np.sum(matrix, axis=0)
-    norm_matrix = matrix / col_sums
-    weights = np.mean(norm_matrix, axis=1)
-    weighted_sum = np.dot(matrix, weights)
-    lambda_max = np.mean(weighted_sum / weights)
-    ci = (lambda_max - n) / (n - 1) if n > 1 else 0.0
+def hitung_ahp(mat):
+    n = mat.shape[0]
+    norm = mat / np.sum(mat, axis=0)
+    w = np.mean(norm, axis=1)
+    lmax = np.mean(np.dot(mat, w) / w)
+    ci = (lmax - n) / (n - 1) if n > 1 else 0.0
     ri = RI_DICT.get(n, 1.49)
     cr = ci / ri if ri > 0 else 0.0
-    return norm_matrix, weights, lambda_max, ci, cr
+    return norm, w, lmax, ci, cr
 
-def buat_form_matriks(items, prefix_key):
+def form_matriks(items, key_prefix):
     n = len(items)
-    matrix = np.ones((n, n))
-    st.info("💡 **Petunjuk:** Pilih tingkat kepentingan elemen di **sebelah kiri** dibandingkan elemen di **sebelah kanan**.")
+    mat = np.ones((n, n))
+    st.info("💡 Pilih tingkat kepentingan elemen **kiri** dibandingkan elemen **kanan**:")
     for i in range(n):
         for j in range(i + 1, n):
             with st.container(border=True):
-                col1, col2, col3 = st.columns([1.2, 2, 1.2])
-                col1.markdown(f"<div style='text-align:right; padding-top:6px; font-weight:600; color:#1e3a8a;'>{items[i]}</div>", unsafe_allow_html=True)
-                pilihan = col2.selectbox(label=f"{items[i]} vs {items[j]}", options=list(SAATY_OPTIONS.keys()), index=0, key=f"{prefix_key}_{i}_{j}", label_visibility="collapsed")
-                nilai = SAATY_OPTIONS[pilihan]
-                matrix[i, j] = nilai
-                matrix[j, i] = 1.0 / nilai
-                col3.markdown(f"<div style='text-align:left; padding-top:6px; font-weight:600; color:#475569;'>{items[j]}</div>", unsafe_allow_html=True)
-    return matrix
+                c1, c2, c3 = st.columns([1.2, 2, 1.2])
+                c1.markdown(f"<div style='text-align:right;padding-top:6px;font-weight:600;color:#1e3a8a;'>{items[i]}</div>", unsafe_allow_html=True)
+                pil = c2.selectbox(f"{items[i]} vs {items[j]}", list(SAATY.keys()), key=f"{key_prefix}_{i}_{j}", label_visibility="collapsed")
+                val = SAATY[pil]
+                mat[i, j] = val
+                mat[j, i] = 1.0 / val
+                c3.markdown(f"<div style='text-align:left;padding-top:6px;font-weight:600;color:#475569;'>{items[j]}</div>", unsafe_allow_html=True)
+    return mat
 
 with st.sidebar:
-    st.markdown("### ⚙️ Pengaturan Studi Kasus")
-    pilihan_preset = st.selectbox("🎯 Pilih Template Cepat:", options=list(PRESET_CASES.keys()), index=0)
-    data_terpilih = PRESET_CASES[pilihan_preset]
+    st.markdown("### ⚙️ Pengaturan Data")
+    pilih_case = st.selectbox("🎯 Template Studi Kasus:", list(PRESET.keys()))
+    def_k, def_a = PRESET[pilih_case]
     st.divider()
     st.markdown("#### 📌 Daftar Kriteria")
-    st.caption("Klik sel untuk mengubah nama, atau klik **+** di bawah tabel untuk menambah.")
-    edited_krit = st.data_editor(pd.DataFrame({"Nama Kriteria": data_terpilih["kriteria"]}), num_rows="dynamic", use_container_width=True, hide_index=True, key=f"editor_krit_{pilihan_preset}")
+    ed_k = st.data_editor(pd.DataFrame({"Kriteria": def_k}), num_rows="dynamic", use_container_width=True, hide_index=True, key=f"k_{pilih_case}")
     st.markdown("#### 🏢 Daftar Alternatif")
-    st.caption("Klik sel untuk mengubah kandidat, atau klik **+** untuk menambah.")
-    edited_alt = st.data_editor(pd.DataFrame({"Nama Alternatif": data_terpilih["alternatif"]}), num_rows="dynamic", use_container_width=True, hide_index=True, key=f"editor_alt_{pilihan_preset}")
-    kriteria = [str(k).strip() for k in edited_krit["Nama Kriteria"].dropna() if str(k).strip() != ""]
-    alternatif = [str(a).strip() for a in edited_alt["Nama Alternatif"].dropna() if str(a).strip() != ""]
+    ed_a = st.data_editor(pd.DataFrame({"Alternatif": def_a}), num_rows="dynamic", use_container_width=True, hide_index=True, key=f"a_{pilih_case}")
+    kriteria = [str(x).strip() for x in ed_k["Kriteria"].dropna() if str(x).strip()]
+    alternatif = [str(x).strip() for x in ed_a["Alternatif"].dropna() if str(x).strip()]
     st.divider()
-    c_side1, c_side2 = st.columns(2)
-    c_side1.metric("Total Kriteria", f"{len(kriteria)}")
-    c_side2.metric("Total Alternatif", f"{len(alternatif)}")
+    m_k, m_a = st.columns(2)
+    m_k.metric("Kriteria", len(kriteria))
+    m_a.metric("Alternatif", len(alternatif))
 
 if len(kriteria) < 2 or len(alternatif) < 2:
-    st.warning("⚠️ Harap masukkan minimal **2 Kriteria** dan **2 Alternatif** pada tabel di panel sebelah kiri.")
+    st.warning("⚠️ Masukkan minimal **2 Kriteria** dan **2 Alternatif** di tabel sebelah kiri.")
     st.stop()
 
-tab1, tab2, tab3 = st.tabs(["⚖️ Tahap 1: Bobot Kriteria", "🏢 Tahap 2: Nilai Alternatif", "🏆 Tahap 3: Hasil & Peringkat"])
+t1, t2, t3 = st.tabs(["⚖️ 1. Bobot Kriteria", "🏢 2. Nilai Alternatif", "🏆 3. Hasil & Peringkat"])
 
-with tab1:
-    col_kiri, col_kanan = st.columns([1.2, 1], gap="large")
-    with col_kiri:
-        st.subheader("Input Perbandingan Kriteria")
-        matriks_kriteria = buat_form_matriks(kriteria, "krit")
-        norm_k, bobot_k, lmax_k, ci_k, cr_k = hitung_ahp(matriks_kriteria)
-    with col_kanan:
-        st.subheader("Hasil Bobot & Konsistensi")
-        m1, m2, m3 = st.columns(3)
-        m1.metric("λ Maks", f"{lmax_k:.4f}")
-        m2.metric("Index (CI)", f"{ci_k:.4f}")
-        m3.metric("Rasio (CR)", f"{cr_k:.4f}", delta="Sah" if cr_k <= 0.1 else "Revisi!", delta_color="normal" if cr_k <= 0.1 else "inverse")
+with t1:
+    ck1, ck2 = st.columns([1.2, 1], gap="large")
+    with ck1:
+        st.subheader("Perbandingan Kriteria")
+        mat_k = form_matriks(kriteria, "krit")
+        _, bobot_k, lmax_k, ci_k, cr_k = hitung_ahp(mat_k)
+    with ck2:
+        st.subheader("Bobot & Uji Konsistensi")
+        s1, s2, s3 = st.columns(3)
+        s1.metric("λ Maks", f"{lmax_k:.4f}")
+        s2.metric("CI", f"{ci_k:.4f}")
+        s3.metric("CR", f"{cr_k:.4f}", delta="Sah" if cr_k <= 0.1 else "Revisi!", delta_color="normal" if cr_k <= 0.1 else "inverse")
         if cr_k <= 0.1:
-            st.success("✅ **KONSISTEN (CR ≤ 0.1)** — Perbandingan kriteria valid.")
+            st.success("✅ **KONSISTEN (CR ≤ 0.1)**")
         else:
-            st.error("❌ **TIDAK KONSISTEN (CR > 0.1)** — Harap sesuaikan skala perbandingan.")
-        df_bobot_k = pd.DataFrame({"Kriteria": kriteria, "Bobot Prioritas": bobot_k, "Persentase (%)": bobot_k * 100}).sort_values(by="Bobot Prioritas", ascending=False)
-        st.dataframe(df_bobot_k, column_config={"Bobot Prioritas": st.column_config.NumberColumn(format="%.4f"), "Persentase (%)": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100)}, hide_index=True, use_container_width=True)
-        fig_donut = px.pie(df_bobot_k, values="Bobot Prioritas", names="Kriteria", hole=0.45, title="Proporsi Bobot Antar Kriteria", color_discrete_sequence=px.colors.qualitative.Set2)
-        fig_donut.update_layout(margin=dict(t=40, b=10, l=10, r=10), height=280)
-        st.plotly_chart(fig_donut, use_container_width=True)
-    with st.expander("🔍 Lihat Detail Matriks Perbandingan Berpasangan Kriteria"):
-        df_mat_k = pd.DataFrame(matriks_kriteria, index=kriteria, columns=kriteria)
-        st.dataframe(df_mat_k.style.format("{:.3f}"), use_container_width=True)
+            st.error("❌ **TIDAK KONSISTEN (CR > 0.1)**")
+        df_bk = pd.DataFrame({"Kriteria": kriteria, "Bobot": bobot_k, "Persen": bobot_k * 100}).sort_values("Bobot", ascending=False)
+        st.dataframe(df_bk, column_config={"Bobot": st.column_config.NumberColumn(format="%.4f"), "Persen": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100)}, hide_index=True, use_container_width=True)
+        fig1 = px.pie(df_bk, values="Bobot", names="Kriteria", hole=0.45, title="Proporsi Bobot Kriteria")
+        fig1.update_layout(margin=dict(t=40, b=10, l=10, r=10), height=260)
+        st.plotly_chart(fig1, use_container_width=True)
 
-bobot_alternatif_semua = []
-status_konsistensi_alt = []
+bobot_alt_list = []
+cr_alt_list = []
 
-with tab2:
-    st.subheader("Perbandingan Antar Alternatif pada Setiap Kriteria")
+with t2:
+    st.subheader("Perbandingan Alternatif Tiap Kriteria")
     for idx, k in enumerate(kriteria):
-        with st.expander(f"📌 Kriteria {idx+1}: {k} (Bobot Kriteria: {bobot_k[idx]*100:.1f}%)", expanded=(idx == 0)):
-            c_alt_form, c_alt_res = st.columns([1.3, 1], gap="medium")
-            with c_alt_form:
-                mat_alt = buat_form_matriks(alternatif, f"alt_{idx}")
-                _, bobot_a, _, _, cr_a = hitung_ahp(mat_alt)
-                bobot_alternatif_semua.append(bobot_a)
-                status_konsistensi_alt.append((k, cr_a))
-            with c_alt_res:
+        with st.expander(f"📌 Kriteria {idx+1}: {k} ({bobot_k[idx]*100:.1f}%)", expanded=(idx == 0)):
+            ca1, ca2 = st.columns([1.3, 1], gap="medium")
+            with ca1:
+                mat_a = form_matriks(alternatif, f"alt_{idx}")
+                _, bobot_a, _, _, cr_a = hitung_ahp(mat_a)
+                bobot_alt_list.append(bobot_a)
+                cr_alt_list.append((k, cr_a))
+            with ca2:
                 st.markdown("**Skor Lokal Alternatif**")
-                if cr_a <= 0.1:
-                    st.success(f"✅ Konsisten (CR = {cr_a:.4f})")
-                else:
-                    st.error(f"❌ Tidak Konsisten (CR = {cr_a:.4f})")
-                df_a = pd.DataFrame({"Alternatif": alternatif, "Bobot Lokal": bobot_a, "Persentase": bobot_a * 100}).sort_values(by="Bobot Lokal", ascending=False)
-                st.dataframe(df_a, column_config={"Bobot Lokal": st.column_config.NumberColumn(format="%.4f"), "Persentase": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100)}, hide_index=True, use_container_width=True)
+                st.success(f"✅ Konsisten (CR = {cr_a:.4f})") if cr_a <= 0.1 else st.error(f"❌ Tidak Konsisten (CR = {cr_a:.4f})")
+                df_a = pd.DataFrame({"Alternatif": alternatif, "Bobot": bobot_a, "Persen": bobot_a * 100}).sort_values("Bobot", ascending=False)
+                st.dataframe(df_a, column_config={"Bobot": st.column_config.NumberColumn(format="%.4f"), "Persen": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100)}, hide_index=True, use_container_width=True)
 
-with tab3:
-    tidak_konsisten = [nama for nama, cr_val in status_konsistensi_alt if cr_val > 0.1]
-    if cr_k > 0.1 or tidak_konsisten:
-        st.warning("⚠️ **Perhatian:** Masih terdapat matriks dengan **CR > 0.1**. Perbaiki konsistensi penilaian agar keputusan lebih akurat.")
-    matriks_skor_alt = np.array(bobot_alternatif_semua).T
-    skor_akhir = np.dot(matriks_skor_alt, bobot_k)
-    df_hasil = pd.DataFrame(matriks_skor_alt, columns=kriteria)
-    df_hasil.insert(0, "Alternatif", alternatif)
-    df_hasil["Skor Total"] = skor_akhir
-    df_hasil["Persentase"] = skor_akhir * 100
-    df_hasil = df_hasil.sort_values(by="Skor Total", ascending=False).reset_index(drop=True)
+with t3:
+    if cr_k > 0.1 or any(c > 0.1 for _, c in cr_alt_list):
+        st.warning("⚠️ Masih terdapat matriks dengan **CR > 0.1**. Harap perbaiki konsistensi penilaian.")
+    mat_skor = np.array(bobot_alt_list).T
+    skor_total = np.dot(mat_skor, bobot_k)
+    df_res = pd.DataFrame(mat_skor, columns=kriteria)
+    df_res.insert(0, "Alternatif", alternatif)
+    df_res["Skor Total"] = skor_total
+    df_res["Persen"] = skor_total * 100
+    df_res = df_res.sort_values("Skor Total", ascending=False).reset_index(drop=True)
+    df_res.insert(0, "Peringkat", [f"🥇 #{i}" if i==1 else f"🥈 #{i}" if i==2 else f"🥉 #{i}" if i==3 else f"#{i}" for i in range(1, len(df_res)+1)])
+    
+    st.markdown(f"<div class='winner-card'><div>🏆 REKOMENDASI TERBAIK</div><h2>{df_res.loc[0, 'Alternatif']}</h2><div>Skor Akhir: <b>{df_res.loc[0, 'Skor Total']:.4f}</b> ({df_res.loc[0, 'Persen']:.2f}%)</div></div>", unsafe_allow_html=True)
+    
+    cr1, cr2 = st.columns([1.2, 1], gap="large")
+    with cr1:
+        st.subheader("Tabel Perankingan")
+        f_cfg = {c: st.column_config.NumberColumn(format="%.4f") for c in kriteria + ["Skor Total"]}
+        f_cfg["Persen"] = st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100)
+        st.dataframe(df_res, column_config=f_cfg, hide_index=True, use_container_width=True)
+    with cr2:
+        st.subheader("Grafik Skor Akhir")
+        fig2 = px.bar(df_res, x="Alternatif", y="Skor Total", color="Alternatif", text=df_res["Skor Total"].apply(lambda x: f"{x:.4f}"))
+        fig2.update_traces(textposition="outside")
+        fig2.update_layout(showlegend=False, yaxis_range=[0, max(skor_total)*1.2], height=330)
+        st.plotly_chart(fig2, use_container_width=True)
+        
+    st.divider()
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        df_res.drop(columns=["Persen"]).to_excel(writer, sheet_name="Ranking", index=False)
+        df_bk.to_excel(writer, sheet_name="Bobot_Kriteria", index=False)
+    st.download_button("📥 Unduh Laporan Excel (.xlsx)", data=buf.getvalue(), file_name="Laporan_SPK_AHP.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")
