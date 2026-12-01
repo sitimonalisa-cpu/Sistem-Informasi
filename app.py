@@ -48,6 +48,13 @@ st.markdown("""
         margin: 0.3rem 0;
         font-size: 1.8rem;
     }
+    .sidebar-card {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 12px;
+    }
     .stTabs [data-baseweb="tab-list"] {
         gap: 10px;
     }
@@ -71,6 +78,26 @@ st.markdown("""
     <p>Analisis Perbandingan Berpasangan, Validasi Rasio Konsistensi, dan Pemeringkatan Alternatif Terbaik secara Real-Time.</p>
 </div>
 """, unsafe_allow_html=True)
+
+# DATA PRESET STUDI KASUS
+PRESET_CASES = {
+    "🏢 Pemilihan Vendor / Supplier": {
+        "kriteria": ["Harga", "Kualitas", "Pelayanan", "Lokasi"],
+        "alternatif": ["Vendor A", "Vendor B", "Vendor C"]
+    },
+    "🎓 Penerima Beasiswa": {
+        "kriteria": ["IPK", "Penghasilan Ortu", "Tanggungan", "Prestasi"],
+        "alternatif": ["Mahasiswa 1", "Mahasiswa 2", "Mahasiswa 3"]
+    },
+    "👔 Karyawan Terbaik": {
+        "kriteria": ["Kedisiplinan", "Kualitas Kerja", "Target", "Kerja Sama"],
+        "alternatif": ["Andi", "Budi", "Citra", "Dewi"]
+    },
+    "✏️ Input Manual Kustom": {
+        "kriteria": ["Kriteria 1", "Kriteria 2", "Kriteria 3"],
+        "alternatif": ["Alternatif A", "Alternatif B", "Alternatif C"]
+    }
+}
 
 # TABEL RANDOM INDEX (RI) SAATY
 RI_DICT = {
@@ -102,7 +129,7 @@ SAATY_OPTIONS = {
 
 # FUNGSI PERHITUNGAN AHP
 def hitung_ahp(matrix):
-    n = matrix.shape[0]
+    n = matrix.shape
     col_sums = np.sum(matrix, axis=0)
     norm_matrix = matrix / col_sums
     weights = np.mean(norm_matrix, axis=1)
@@ -142,32 +169,55 @@ def buat_form_matriks(items, prefix_key):
                     st.markdown(f"<div style='text-align:left; padding-top:6px; font-weight:600; color:#475569;'>{items[j]}</div>", unsafe_allow_html=True)
     return matrix
 
-# --- SIDEBAR PANEL ---
+# --- SIDEBAR PANEL INTERAKTIF & MODERN ---
 with st.sidebar:
-    st.header("⚙️ Konfigurasi Data")
-    st.caption("Masukkan daftar kriteria dan alternatif (1 item per baris).")
+    st.markdown("### ⚙️ Pengaturan Studi Kasus")
     
-    kriteria_input = st.text_area(
-        "📌 Daftar Kriteria",
-        value="Harga\nKualitas\nPelayanan\nLokasi",
-        height=130
-    )
-    alternatif_input = st.text_area(
-        "🏢 Daftar Alternatif",
-        value="Vendor A\nVendor B\nVendor C",
-        height=130
+    pilihan_preset = st.selectbox(
+        "🎯 Pilih Template Cepat:",
+        options=list(PRESET_CASES.keys()),
+        index=0
     )
     
-    kriteria = [k.strip() for k in kriteria_input.split("\n") if k.strip()]
-    alternatif = [a.strip() for a in alternatif_input.split("\n") if a.strip()]
+    data_terpilih = PRESET_CASES[pilihan_preset]
+    
+    st.divider()
+    
+    # Input Kriteria Menggunakan Tabel Interaktif
+    st.markdown("#### 📌 Daftar Kriteria")
+    st.caption("Klik sel untuk mengubah nama, atau klik **+** di bawah tabel untuk menambah.")
+    df_krit_init = pd.DataFrame({"Nama Kriteria": data_terpilih["kriteria"]})
+    edited_krit = st.data_editor(
+        df_krit_init,
+        num_rows="dynamic",
+        use_container_width=True,
+        hide_index=True,
+        key=f"editor_krit_{pilihan_preset}"
+    )
+    
+    # Input Alternatif Menggunakan Tabel Interaktif
+    st.markdown("#### 🏢 Daftar Alternatif")
+    st.caption("Klik sel untuk mengubah kandidat, atau klik **+** untuk menambah.")
+    df_alt_init = pd.DataFrame({"Nama Alternatif": data_terpilih["alternatif"]})
+    edited_alt = st.data_editor(
+        df_alt_init,
+        num_rows="dynamic",
+        use_container_width=True,
+        hide_index=True,
+        key=f"editor_alt_{pilihan_preset}"
+    )
+    
+    # Bersihkan data kosong
+    kriteria = [str(k).strip() for k in edited_krit["Nama Kriteria"].dropna() if str(k).strip() != ""]
+    alternatif = [str(a).strip() for a in edited_alt["Nama Alternatif"].dropna() if str(a).strip() != ""]
     
     st.divider()
     c_side1, c_side2 = st.columns(2)
-    c_side1.metric("Kriteria", f"{len(kriteria)} Item")
-    c_side2.metric("Alternatif", f"{len(alternatif)} Item")
+    c_side1.metric("Total Kriteria", f"{len(kriteria)}")
+    c_side2.metric("Total Alternatif", f"{len(alternatif)}")
 
 if len(kriteria) < 2 or len(alternatif) < 2:
-    st.warning("⚠️ Harap masukkan minimal **2 Kriteria** dan **2 Alternatif** pada panel sebelah kiri.")
+    st.warning("⚠️ Harap masukkan minimal **2 Kriteria** dan **2 Alternatif** pada tabel di panel sebelah kiri.")
     st.stop()
 
 # --- NAVIGASI TAB ---
@@ -239,41 +289,3 @@ with tab2:
     
     for idx, k in enumerate(kriteria):
         with st.expander(f"📌 Kriteria {idx+1}: {k} (Bobot Kriteria: {bobot_k[idx]*100:.1f}%)", expanded=(idx == 0)):
-            c_alt_form, c_alt_res = st.columns([1.3, 1], gap="medium")
-            with c_alt_form:
-                mat_alt = buat_form_matriks(alternatif, f"alt_{idx}")
-                _, bobot_a, _, _, cr_a = hitung_ahp(mat_alt)
-                bobot_alternatif_semua.append(bobot_a)
-                status_konsistensi_alt.append((k, cr_a))
-            with c_alt_res:
-                st.markdown("**Skor Lokal Alternatif**")
-                if cr_a <= 0.1:
-                    st.success(f"✅ Konsisten (CR = {cr_a:.4f})")
-                else:
-                    st.error(f"❌ Tidak Konsisten (CR = {cr_a:.4f})")
-                    
-                df_a = pd.DataFrame({
-                    "Alternatif": alternatif,
-                    "Bobot Lokal": bobot_a,
-                    "Persentase": bobot_a * 100
-                }).sort_values(by="Bobot Lokal", ascending=False)
-                
-                st.dataframe(
-                    df_a,
-                    column_config={
-                        "Bobot Lokal": st.column_config.NumberColumn(format="%.4f"),
-                        "Persentase": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100)
-                    },
-                    hide_index=True,
-                    use_container_width=True
-                )
-
-# ================= TAB 3: HASIL & PERINGKAT =================
-with tab3:
-    tidak_konsisten = [nama for nama, cr_val in status_konsistensi_alt if cr_val > 0.1]
-    if cr_k > 0.1 or tidak_konsisten:
-        st.warning("⚠️ **Perhatian:** Masih terdapat matriks dengan **CR > 0.1**. Perbaiki konsistensi penilaian agar keputusan lebih akurat.")
-    
-    matriks_skor_alt = np.array(bobot_alternatif_semua).T
-    skor_akhir = np.dot(matriks_skor_alt, bobot_k)
-    
