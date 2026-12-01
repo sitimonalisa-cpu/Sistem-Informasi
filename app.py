@@ -1,4 +1,4 @@
-import streamlit as st
+ import streamlit as st
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -15,7 +15,6 @@ st.set_page_config(
 # 2. CUSTOM CSS UNTUK TAMPILAN MODERN
 st.markdown("""
 <style>
-    /* Header Banner Gradasi */
     .hero-banner {
         background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
         padding: 2rem;
@@ -35,7 +34,6 @@ st.markdown("""
         margin-top: 0.5rem;
         font-size: 1.05rem;
     }
-    /* Kartu Pemenang */
     .winner-card {
         background: linear-gradient(135deg, #059669 0%, #10b981 100%);
         padding: 1.5rem;
@@ -50,7 +48,6 @@ st.markdown("""
         margin: 0.3rem 0;
         font-size: 1.8rem;
     }
-    /* Mempercantik Tab */
     .stTabs [data-baseweb="tab-list"] {
         gap: 10px;
     }
@@ -127,7 +124,7 @@ def buat_form_matriks(items, prefix_key):
     for i in range(n):
         for j in range(i + 1, n):
             with st.container(border=True):
-                col1, col2, col3 = st.columns([2, 3, 2])
+                col1, col2, col3 = st.columns([1.2, 2, 1.2])
                 with col1:
                     st.markdown(f"<div style='text-align:right; padding-top:6px; font-weight:600; color:#1e3a8a;'>{items[i]}</div>", unsafe_allow_html=True)
                 with col2:
@@ -192,7 +189,6 @@ with tab1:
     with col_kanan:
         st.subheader("Hasil Bobot & Konsistensi")
         
-        # Kartu Metrik Uji Konsistensi
         m1, m2, m3 = st.columns(3)
         m1.metric("λ Maks", f"{lmax_k:.4f}")
         m2.metric("Index (CI)", f"{ci_k:.4f}")
@@ -203,7 +199,6 @@ with tab1:
         else:
             st.error("❌ **TIDAK KONSISTEN (CR > 0.1)** — Harap sesuaikan skala perbandingan.")
             
-        # Tabel Bobot dengan Progress Bar
         df_bobot_k = pd.DataFrame({
             "Kriteria": kriteria,
             "Bobot Prioritas": bobot_k,
@@ -220,7 +215,6 @@ with tab1:
             use_container_width=True
         )
         
-        # Grafik Donut Plotly
         fig_donut = px.pie(
             df_bobot_k, 
             values="Bobot Prioritas", 
@@ -242,11 +236,7 @@ status_konsistensi_alt = []
 
 with tab2:
     st.subheader("Perbandingan Antar Alternatif pada Setiap Kriteria")
-    for idx, k in enumerate(kriteria):
-        # Hitung sementara untuk menentukan ikon status di judul expander
-        mat_alt = buat_form_matriks(alternatif, f"alt_{idx}") if False else None
-        
-    # Render Expander per Kriteria
+    
     for idx, k in enumerate(kriteria):
         with st.expander(f"📌 Kriteria {idx+1}: {k} (Bobot Kriteria: {bobot_k[idx]*100:.1f}%)", expanded=(idx == 0)):
             c_alt_form, c_alt_res = st.columns([1.3, 1], gap="medium")
@@ -280,3 +270,10 @@ with tab2:
 
 # ================= TAB 3: HASIL & PERINGKAT =================
 with tab3:
+    tidak_konsisten = [nama for nama, cr_val in status_konsistensi_alt if cr_val > 0.1]
+    if cr_k > 0.1 or tidak_konsisten:
+        st.warning("⚠️ **Perhatian:** Masih terdapat matriks dengan **CR > 0.1**. Perbaiki konsistensi penilaian agar keputusan lebih akurat.")
+    
+    matriks_skor_alt = np.array(bobot_alternatif_semua).T
+    skor_akhir = np.dot(matriks_skor_alt, bobot_k)
+    
